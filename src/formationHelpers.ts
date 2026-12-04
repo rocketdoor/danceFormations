@@ -131,7 +131,9 @@ export function getRotateHandleReach(formation: FormationControl, centerIndex: n
 }
 
 export function getScaleHandleReach(formation: FormationControl): number {
-  const distances = formation.offsets!.map((o) => Math.hypot(o.dx, o.dy))
+  const distances = formation.offsets!.map((o) => Math.hypot(
+    (o.dx), o.dy
+  ))
   return Math.max(...distances)
 }
 

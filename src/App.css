@@ -6,7 +6,7 @@
 
   /*(panels/cards, one step up from bg)*/
   --surface: #1a1c26;
-  --border: #2c2f3d;
+  --border: hsl(229, 16%, 21%);
   --text: #d8d9e3;
   --text-h: #d8d9e3;
 
@@ -38,6 +38,7 @@
 }
 
 
+/* buttons */
 .tool-button {
   width: 48px;
   height: 48px;
@@ -53,6 +54,8 @@
   justify-content: center;
 }
 
+
+/* panels (right and left) */
 .side-panel {
   width: 280px;
   height: 100vh;
@@ -65,6 +68,7 @@
   width: 280px;
 }
 
+/* stage */
 .stage-wrapper {
   display: flex;
   flex-direction: column;
@@ -72,47 +76,187 @@
   width: fit-content;
 }
 
-.dancer{
+
+/* dancers */
+.dancer {
   fill: var(--accent-2);
-  
+
 }
 
-.dancer-selected{
-  fill:var(--accent);
+.dancer-selected {
+  fill: var(--accent);
 }
 
-.dancer-label{
+.dancer-label {
   fill: var(--text);
   text-anchor: middle;
   font-size: 12px;
 }
 
-.dancer-ghost{
+.dancer-ghost {
   fill: var(--accent-2);
   opacity: 0.3
 }
 
-.next-frame-path{
+
+/* path */
+.next-frame-path {
   fill: none;
   stroke: var(--text);
   opacity: 0.5;
   stroke-dasharray: 6 4;
 }
 
-.timeline{
-  position: relative
+
+/* timeline */
+.timeline {
+  position: relative;
+  align-self: stretch;
 }
 
-.timeline-frame{
+.timeline-frame {
   position: absolute;
   height: 40px;
-  background-color: var(--accent-2);
-  border-radius: 20px
+  background-color: var(--border);
+  border-radius: 10px
 }
 
-.timeline-playhead{
+.timeline-playhead {
   position: absolute;
-  height: 50px;
+  height: 45px;
   width: 4px;
-  background-color: var(--accent);
+  background-color: var(--text-h);
+}
+
+.timeline-button {
+  width: 48px;
+  height: 24px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+
+}
+
+
+/* stage selection */
+.selection-box {
+  stroke: #00b6e9;
+  stroke-width: 1px;
+  fill: none;
+}
+
+.handle-box {
+  stroke: #00b6e9;
+  stroke-width: 1px;
+  fill: var(--bg);
+}
+
+/* edit menu header */
+.content-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.header-dropdown {
+  position: absolute;
+  top: 100%;
+  width: 100%;
+  border-bottom-left-radius: 10px;
+  border-bottom-right-radius: 10px;
+  height: 200px;
+  overflow-y: auto
+}
+
+/* menu selection */
+.dropdown-option {
+  background-color: var(--surface);
+  padding: 3px;
+  font-size: 18px;
+  text-transform: none;
+}
+
+.dropdown-option:hover {
+  background-color: var(--text-dim);
+  color: var(--surface);
+}
+
+.header-input {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  width: 100%;
+  border: none;
+  outline: none;
+  background-color: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  text-transform: uppercase;
+  font-size: 20px;
+  box-sizing: border-box;
+}
+
+.add-dancer-form {
+  height: 180px;
+  width: 350px;
+  background-color: var(--surface);
+  border: 1px solid var(--bg);
+  border-radius: 20px;
+}
+
+.add-dancer-form-header {
+  height: 65%;
+  display: flex;
+}
+
+.add-dancer-form-footer {
+  height: 35%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.confirm-button {
+  height: 100%;
+  width: 100%;
+  border-radius: 20px;
+  background-color: var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.add-dancer-name-input {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 50%;
+  width: 100%;
+  border: none;
+  outline: none;
+  background-color: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  text-transform: none;
+  font-size: 20px;
+  box-sizing: border-box;
+  border-right: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  text-align: center;
+}
+
+.color-circle{
+  border-radius: 50%;
+}
+
+.edit-menu {
+  background-color: var(--border); 
+  border-radius: 15px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }

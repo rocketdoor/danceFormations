@@ -5,24 +5,33 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircle as faCircleRegular } from '@fortawesome/free-regular-svg-icons';
 import {
   faMinus, faU, faChevronDown, faPlus, faArrowRight, faArrowLeft, faPenToSquare, faRightLeft,
-  faFloppyDisk, faDownload, faPlusCircle,
-  faMinusCircle
+  faDownload, faPlusCircle,
+  faMinusCircle,
+  faUpload
 } from '@fortawesome/free-solid-svg-icons';
 
 
 
 import type { Dancer, FormationControl, Frame, Point } from './types'
 import {
-  updateDancer, swapDancers, cloneDancersToNewFrame
+  updateDancer, swapDancers, cloneDancersToNewFrame,
+  getSelectedDancers
 } from './dancerHelpers'
 import { updateFrame, addFrameAfter, shiftFrames, addDancer, deleteDancer, getCurrentFrame } from './frameHelpers'
 import { interpolateFrames, getHandles, moveHandles, rotatePoint } from './pathHelpers'
 import { saveToLocal, loadFromLocal, importFromFile, exportToFile } from './persistence'
 import {
   svgHeight, svgWidth, spacingX, spacingY, centerX, centerY, radius, standardFrameGap, standardFrameLength, rotateHandleOffset,
-  selectBoxColor, selectBoxOpacity, selectBoxStroke, selectBoxStrokeWidth, rectangleThreshold
+  selectBoxColor, selectBoxOpacity, selectBoxStroke, selectBoxStrokeWidth, rectangleThreshold,
+  arrowheadHeight,
+  arrowheadWidth,
+  handleRadius,
+  dancerRadius,
+  timelineHeight
 } from './constants'
-import { computeFormationDancers, getMidpointOffsetY, getRotateHandleReach, getScaleHandleReach, updateFormationFromDrag } from './formationHelpers';
+import { computeFormationDancers, getMidpointOffsetY, getRotateHandleReach, updateFormationFromDrag } from './formationHelpers';
+// import { useClickOutside } from './hooks';
+import EditMenu from './components/EditMenu';
 
 function clamp(min: number, max: number, value: number): number {
   return Math.max(min, Math.min(value, max))
@@ -55,6 +64,8 @@ export default function App() {
       endTime: 10,
     },
   ]);
+
+  useEffect(() => { saveToLocal(frames) }, [frames])
 
   const [theme, setTheme] = useState<'afterhours' | 'spotlight'>('afterhours');
 
@@ -92,6 +103,8 @@ export default function App() {
   const [rectangleStartCoordinates, setRectangleStartCoordinates] = useState<Point | null>(null)
   const [rectangleEndCoordinates, setRectangleEndCoordinates] = useState<Point | null>(null)
 
+  const [timelineExpanded, setTimelineExpanded] = useState<boolean>(true);
+
   const svgRef = useRef<SVGSVGElement>(null); // useref gives a box that holds values between re-renders, unlike usestate
 
   const [timelineWidth, setTimelineWidth] = useState<number>(0);
@@ -107,9 +120,11 @@ export default function App() {
 
   const totalLength = frames[frames.length - 1].endTime;
 
-  const selectedDancer = selectedIds.length === 1 ? currentFrame.dancers.find((d) => d.id === selectedIds[0]) : undefined// returns the dancer object
   const selectedTarget = selectedIds.length === 1 ? nextFrame?.dancers.find((d) => d.id === selectedIds[0]) : undefined;
+  const selectedDancers = getSelectedDancers(currentFrame, selectedIds);
+  const selectedDancer = selectedDancers.length === 1 ? selectedDancers[0] : undefined// returns the dancer object
   const selectedHandles = selectedDancer && selectedTarget ? getHandles(selectedDancer, selectedTarget) : null;
+
   const rotateHandlePos = activeFormation ? rotatePoint(
     { x: activeFormation.centerX, y: activeFormation.centerY - (getRotateHandleReach(activeFormation, centerIndex) + rotateHandleOffset) },
     { x: activeFormation.centerX, y: activeFormation.centerY },
@@ -134,18 +149,39 @@ export default function App() {
       { x: activeFormation.centerX, y: activeFormation.centerY },
       activeFormation.baseAngle ?? 0
     ) : null
-  const scalingHandlePos = activeFormation && activeFormation.type === 'selection' ? rotatePoint
-    ({ x: getScaleHandleReach(activeFormation) * (activeFormation.scale ?? 1) + activeFormation.centerX, y: activeFormation.centerY },
-      { x: activeFormation.centerX, y: activeFormation.centerY },
-      activeFormation.baseAngle ?? 0) : null
   const scalingXHandlePos = activeFormation && activeFormation.type === 'selection' ? rotatePoint
-    ({ x: Math.max(...activeFormation.offsets!.map((o) => o.dx)) * (activeFormation.scaleX ?? 1) + activeFormation.centerX, y: activeFormation.centerY },
+    ({ x: Math.max(...activeFormation.offsets!.map((o) => o.dx)) * (activeFormation.scaleX ?? 1) * (activeFormation.scale ?? 1) + activeFormation.centerX + dancerRadius, y: activeFormation.centerY },
       { x: activeFormation.centerX, y: activeFormation.centerY },
       activeFormation.baseAngle ?? 0) : null
   const scalingYHandlePos = activeFormation && activeFormation.type === 'selection' ? rotatePoint
-    ({x: activeFormation.centerX, y: activeFormation.centerY + Math.min(...activeFormation.offsets!.map((o) => o.dy)) * (activeFormation.scaleY ?? 1) },
+    ({ x: activeFormation.centerX, y: activeFormation.centerY + Math.min(...activeFormation.offsets!.map((o) => o.dy)) * (activeFormation.scaleY ?? 1) * (activeFormation.scale ?? 1) - dancerRadius },
       { x: activeFormation.centerX, y: activeFormation.centerY },
       activeFormation.baseAngle ?? 0) : null
+  const scalingHandlePos = activeFormation && activeFormation.type === 'selection' ? rotatePoint
+    ({ x: Math.max(...activeFormation.offsets!.map((o) => o.dx)) * (activeFormation.scaleX ?? 1) * (activeFormation.scale ?? 1) + activeFormation.centerX + dancerRadius + rotateHandleOffset, y: activeFormation.centerY },
+      { x: activeFormation.centerX, y: activeFormation.centerY },
+      activeFormation.baseAngle ?? 0) : null
+  const selectionBounds = activeFormation && activeFormation.type === 'selection' ?
+    {
+      upmost: (Math.min(...activeFormation.offsets!.map((o) => o.dy))) * (activeFormation.scaleY ?? 1) * (activeFormation.scale ?? 1) - dancerRadius,
+      downmost: (Math.max(...activeFormation.offsets!.map((o) => o.dy))) * (activeFormation.scaleY ?? 1) * (activeFormation.scale ?? 1) + dancerRadius,
+      rightmost: (Math.max(...activeFormation.offsets!.map((o) => o.dx))) * (activeFormation.scaleX ?? 1) * (activeFormation.scale ?? 1) + dancerRadius,
+      leftmost: (Math.min(...activeFormation.offsets!.map((o) => o.dx))) * (activeFormation.scaleX ?? 1) * (activeFormation.scale ?? 1) - dancerRadius
+    } : null
+
+  const rotatedSelectionPoints = selectionBounds && {
+    point1: rotatePoint({ x: activeFormation!.centerX + selectionBounds.leftmost, y: activeFormation!.centerY + selectionBounds.upmost }, { x: activeFormation!.centerX, y: activeFormation!.centerY }, activeFormation!.baseAngle ?? 0),
+    point2: rotatePoint({ x: activeFormation!.centerX + selectionBounds.rightmost, y: activeFormation!.centerY + selectionBounds.upmost }, { x: activeFormation!.centerX, y: activeFormation!.centerY }, activeFormation!.baseAngle ?? 0),
+    point3: rotatePoint({ x: activeFormation!.centerX + selectionBounds.rightmost, y: activeFormation!.centerY + selectionBounds.downmost }, { x: activeFormation!.centerX, y: activeFormation!.centerY }, activeFormation!.baseAngle ?? 0),
+    point4: rotatePoint({ x: activeFormation!.centerX + selectionBounds.leftmost, y: activeFormation!.centerY + selectionBounds.downmost }, { x: activeFormation!.centerX, y: activeFormation!.centerY }, activeFormation!.baseAngle ?? 0)
+  }
+
+  const uploadButtonRef = useRef<HTMLInputElement>(null);
+
+
+
+
+
 
   function getSvgCoords(e: React.PointerEvent<SVGSVGElement>): { x: number, y: number } {
     const rect = svgRef.current!.getBoundingClientRect();
@@ -202,26 +238,69 @@ export default function App() {
   return (
     <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'center' }}>
 
-      <div className='side-spacer'>
-        <button onClick={() => {
-          const next = theme === 'afterhours' ? 'spotlight' : 'afterhours';
-          setTheme(next);
-          document.documentElement.setAttribute('data-theme', next);
-        }}>
+      <div className='side-spacer' style={{ marginRight: 1 }}>
+        <button
+          style={{ display: 'none' }}
+          onClick={() => {
+            const next = theme === 'afterhours' ? 'spotlight' : 'afterhours';
+            setTheme(next);
+            document.documentElement.setAttribute('data-theme', next);
+          }}>
           {theme}
         </button>
 
-        <select onChange={(e) => {
-          document.documentElement.style.setProperty('--sans', e.target.value)
-        }}>
+        <select
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            document.documentElement.style.setProperty('--sans', e.target.value)
+          }}>
           <option value="'Space Grotesk'"> Space Grotesk</option>
           <option value="'Inter Tight'"> Inter Tight</option>
           <option value="'Bricolage Grotesque'"> Bricolage Grotesque</option>
           <option value="'Roboto Condensed'"> Roboto Condensed</option>
         </select>
+
+
+
+        <div className='button-row'>
+          <button className='tool-button' title='Add Dancer' onClick={() =>
+            setFrames(addDancer(frames, { id: crypto.randomUUID(), x: centerX, y: centerY, label: `Dancer ${currentFrame.dancers.length + 1}` }))}>
+            <FontAwesomeIcon icon={faPlusCircle} />
+          </button>
+          <button className='tool-button' title='Remove Dancer' disabled={selectedIds.length !== 1}
+            onClick={() => setFrames(deleteDancer(frames, selectedIds[0]))}>
+            <FontAwesomeIcon icon={faMinusCircle} />
+          </button>
+        </div>
+        <div className='button-row'>
+          <button className='tool-button' title="Edit Dancer" disabled={selectedIds.length !== 1}
+            onClick={() => setEditingDancerId(selectedIds[0])}>
+            <FontAwesomeIcon icon={faPenToSquare} />
+          </button>
+
+          <button className='tool-button' title="Swap Dancers" disabled={selectedIds.length > 2}
+            onClick={() => {
+              if (selectedIds.length == 1) {
+                setSwapping(true)
+              }
+              else {
+                updateCurrentFrameDancers(swapDancers(currentFrame.dancers, selectedIds[0], selectedIds[1]))
+                selectDancers([]);
+              }
+            }
+            }>
+            <FontAwesomeIcon icon={faRightLeft} />
+          </button>
+        </div>
+
+        <EditMenu
+          svgHeight={svgHeight} updateCurrentFrameDancers={updateCurrentFrameDancers}
+          frames={frames} selectedIds={selectedIds} currentFrame={currentFrame} selectDancers={selectDancers} setFrames={setFrames} setEditingDancerId={setEditingDancerId} />
+
+
       </div>
 
-      <div className='stage-wrapper'>
+      <div className='stage-wrapper' style={{ position: 'relative' }}>
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`} style={{ height: '100vh', aspectRatio: '4/3', border: '1px solid #ccc' }}
           ref={svgRef}
@@ -290,6 +369,15 @@ export default function App() {
             setRectangleEndCoordinates(null);
           }}
         >
+          {/* defs is a container for things that arent drawn where they sit  */}
+          {/* for example: marker sits here, on the beginning of the svg, but will be drawn with the radial lines for the scale */}
+          <defs>
+            <marker id='arrowheadMarker' viewBox={`0 0 ${arrowheadWidth} ${arrowheadHeight}`}
+              refX={arrowheadWidth} refY={arrowheadHeight / 2} markerWidth={arrowheadWidth} markerHeight={arrowheadHeight}
+              orient="auto">
+              <polygon points="0,0 0,10 10,5" stroke='var(--text)' fill='var(--text)'></polygon>
+            </marker>
+          </defs>
           {/* a && b returns a if a is false, otherwise, returns b */}
           {/* render the dancers' future places */}
 
@@ -299,7 +387,7 @@ export default function App() {
               key={dancer.id}
               cx={dancer.x}
               cy={dancer.y}
-              r={10}
+              r={dancerRadius}
             />
           ))}
 
@@ -321,12 +409,30 @@ export default function App() {
               />
             )
           })}
+
+
+          {draggingFormationHandle === 'scale' && activeFormation && activeFormation.type === 'selection' && (
+            currentFrame.dancers
+              .filter((d) => activeFormation.dancerIds.includes(d.id))
+              .map((d) => {
+                const dx = d.x - activeFormation.centerX;
+                const dy = d.y - activeFormation.centerY;
+                const distance = Math.hypot(dx, dy);
+                const foreshortened = distance - dancerRadius;
+                const ratio = foreshortened / distance;
+                return (
+                  <line key={d.id} x1={activeFormation.centerX} y1={activeFormation.centerY} x2={activeFormation.centerX + dx * ratio} y2={activeFormation.centerY + dy * ratio}
+                    stroke="var(--text)" strokeDasharray="8 8" opacity={0.5} markerEnd="url(#arrowheadMarker)" />)
+              })
+          )}
+
           {displayedDancers.map((dancer) =>
           (
             <React.Fragment key={dancer.id} /* Fragment is a React element that groups multiple elements into a  single one */ >
               <circle
+                style={dancer.color ? { fill: dancer.color } : undefined}
                 className={selectedIds.includes(dancer.id) ? 'dancer-selected' : 'dancer'}
-                cx={dancer.x} cy={dancer.y} r={10}
+                cx={dancer.x} cy={dancer.y} r={dancerRadius}
                 onPointerDown={(e) => {
                   e.stopPropagation();
                   if (swapping && selectedIds != null && dancer.id != selectedIds[0]) {
@@ -371,6 +477,18 @@ export default function App() {
             </React.Fragment>
           ))}
 
+          {selectionBounds && (
+            <polygon
+              points={`
+              ${rotatedSelectionPoints!.point1.x} ${rotatedSelectionPoints!.point1.y},
+              ${rotatedSelectionPoints!.point2.x} ${rotatedSelectionPoints!.point2.y},
+              ${rotatedSelectionPoints!.point3.x} ${rotatedSelectionPoints!.point3.y},
+              ${rotatedSelectionPoints!.point4.x} ${rotatedSelectionPoints!.point4.y}
+            `}
+              className='selection-box'
+            ></polygon>
+          )}
+
           {selectedDancer && selectedTarget && selectedHandles && (
             [{ handle: selectedHandles.startHandle, anchor: selectedDancer, which: 'start' as const },
             { handle: selectedHandles.endHandle, anchor: selectedTarget, which: 'end' as const }
@@ -394,7 +512,7 @@ export default function App() {
               <circle
                 cx={movePos.x}
                 cy={movePos.y}
-                r={6}
+                r={handleRadius}
                 fill="red"
                 onPointerDown={(e) => {
                   e.stopPropagation();
@@ -406,7 +524,7 @@ export default function App() {
                 <circle
                   cx={activeFormation.centerX + activeFormation.radius!}
                   cy={activeFormation.centerY}
-                  r={6}
+                  r={handleRadius}
                   fill="orange"
                   onPointerDown={(e) => {
                     e.stopPropagation();
@@ -418,7 +536,7 @@ export default function App() {
                 <circle
                   cx={rotateHandlePos.x}
                   cy={rotateHandlePos.y}
-                  r={6}
+                  r={handleRadius}
                   fill="orange"
                   onPointerDown={(e) => {
                     e.stopPropagation();
@@ -427,7 +545,7 @@ export default function App() {
                 />}
 
               {spacingXHandlePos && (
-                <circle cx={spacingXHandlePos.x} cy={spacingXHandlePos.y} r={6} fill='orange'
+                <circle cx={spacingXHandlePos.x} cy={spacingXHandlePos.y} r={handleRadius} fill='orange'
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     setDraggingFormationHandle('resizeX')
@@ -435,7 +553,7 @@ export default function App() {
               )}
 
               {spacingYHandlePos && (
-                <circle cx={spacingYHandlePos.x} cy={spacingYHandlePos.y} r={6} fill='orange'
+                <circle cx={spacingYHandlePos.x} cy={spacingYHandlePos.y} r={handleRadius} fill='orange'
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     setDraggingFormationHandle('resizeY')
@@ -444,7 +562,7 @@ export default function App() {
               )}
 
               {scalingHandlePos && (
-                <circle cx={scalingHandlePos.x} cy={scalingHandlePos.y} r={6} fill='blue'
+                <circle cx={scalingHandlePos.x} cy={scalingHandlePos.y} r={handleRadius} className='handle-box'
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     setDraggingFormationHandle('scale')
@@ -453,20 +571,22 @@ export default function App() {
               )}
 
               {scalingXHandlePos && (
-                <circle cx={scalingXHandlePos.x} cy={scalingXHandlePos.y} r={6} fill='blue' 
-                onPointerDown={(e) =>{
-                  e.stopPropagation();
-                  setDraggingFormationHandle('scaleX')
-                }}
+                <rect className='handle-box'
+                  x={scalingXHandlePos.x - handleRadius} y={scalingXHandlePos.y - handleRadius} width={2 * handleRadius} height={2 * handleRadius}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    setDraggingFormationHandle('scaleX')
+                  }}
                 />
               )}
-
+              {/* QUADRADO VAZADO PRA X E Y E DECIDIR PRA ROTACAO E SCALE */}
               {scalingYHandlePos && (
-                <circle cx={scalingYHandlePos.x} cy={scalingYHandlePos.y} r={6} fill='blue' 
-                onPointerDown={(e) =>{
-                  e.stopPropagation();
-                  setDraggingFormationHandle('scaleY')
-                }}
+                <rect className='handle-box'
+                  x={scalingYHandlePos.x - handleRadius} y={scalingYHandlePos.y - handleRadius} width={2 * handleRadius} height={2 * handleRadius}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    setDraggingFormationHandle('scaleY')
+                  }}
                 />
               )}
             </React.Fragment>
@@ -486,35 +606,107 @@ export default function App() {
             </rect>
           )}
         </svg>
-        <div ref={timelineRef} style={{ backgroundColor: 'blue', height: 50 }} className='timeline'
-          onPointerMove={(e) => {
-            if (draggingPlayhead) {
-              const newTime = clamp(0, totalLength, xToTime(getTimelineCoords(e), totalLength, timelineWidth));
-              setCurrentTime(newTime);
+
+        <div style={{
+          transform: `translateY(${timelineExpanded ? 0 : timelineHeight}px)`, transition: 'transform 0.3s ease',
+          position: 'absolute', bottom: 0, left: 0, right: 0,
+          display: 'flex', flexDirection: 'column', alignItems: 'center'
+        }}>
+          <button
+            className='timeline-button'
+            onClick={() =>
+              setTimelineExpanded(!timelineExpanded)
             }
-          }}
-          onPointerUp={() => {
-            if (draggingPlayhead) {
-              setDraggingPlayhead(false);
-            }
-          }
-          }
-        >
-          {frames.map((f, i) => (
-            <React.Fragment key={f.id}>
-              <div className='timeline-frame' style={{ left: timeToX(f.startTime, totalLength, timelineWidth), width: timeToX(f.endTime, totalLength, timelineWidth) - timeToX(f.startTime, totalLength, timelineWidth) }}></div>
-              {(frames[i + 1]) && (
-                <div className='timeline-frame' style={{ left: timeToX(f.endTime, totalLength, timelineWidth), width: timeToX(frames[i + 1].startTime, totalLength, timelineWidth) - timeToX(f.endTime, totalLength, timelineWidth) }}></div>
-              )}
-            </React.Fragment>
-          )
-          )}
-          <div className='timeline-playhead' style={{ left: timeToX(currentTime, totalLength, timelineWidth), transform: 'translateX(-50%)' }}
-            onPointerDown={() => {
-              setDraggingPlayhead(true);
+          >
+            <FontAwesomeIcon icon={faChevronDown} />
+          </button>
+
+          <div className='button-row'>
+            <button className='tool-button' title="Delete Frame">
+              <FontAwesomeIcon icon={faMinus} />
+            </button>
+
+            <h2> Frame {currentFrameIndex} </h2>
+
+            <button className='tool-button' title="Add Frame" onClick={() => {
+              const newId = crypto.randomUUID();
+              const newDancers = cloneDancersToNewFrame(currentFrame.dancers);
+              let framesToInsertInto = updateFrame(frames, currentFrame.id, { dancers: newDancers });
+              const nextFrame = frames[currentFrameIndex + 1];
+              if (nextFrame) {
+                const shortfall = nextFrame.startTime - (currentFrame.endTime + standardFrameLength + standardFrameGap);
+                if (shortfall <= 0) {
+                  framesToInsertInto = shiftFrames(framesToInsertInto, currentFrameIndex + 1, -shortfall)
+                }
+              }
+              setFrames(addFrameAfter(framesToInsertInto, currentFrameIndex, { "id": newId, dancers: newDancers, startTime: currentFrame.endTime + standardFrameGap, endTime: currentFrame.endTime + standardFrameLength + standardFrameGap }));
+              setCurrentTime(nextFrame.startTime);
+            }}>
+              <FontAwesomeIcon icon={faPlus} />
+
+            </button>
+
+
+          </div>
+
+          <div ref={timelineRef} style={{ backgroundColor: 'blue', height: timelineHeight }} className='timeline'
+            onPointerMove={(e) => {
+              if (draggingPlayhead) {
+                const newTime = clamp(0, totalLength, xToTime(getTimelineCoords(e), totalLength, timelineWidth));
+                setCurrentTime(newTime);
+              }
             }}
-          ></div>
-          <h1> {timelineWidth} </h1>
+            onPointerUp={() => {
+              if (draggingPlayhead) {
+                setDraggingPlayhead(false);
+              }
+            }
+            }
+          >
+            <button className='tool-button' title="Previous Frame" onClick={() => {
+
+              if (prevFrame) {
+                setCurrentTime(prevFrame.startTime);
+              }
+            }
+            }>
+              <FontAwesomeIcon icon={faArrowLeft} />
+            </button>
+
+            {frames.map((f, i) => (
+              <React.Fragment key={f.id}>
+                <div className='timeline-frame'
+                  style={{
+                    left: timeToX(f.startTime, totalLength, timelineWidth),
+                    width: timeToX(f.endTime, totalLength, timelineWidth) - timeToX(f.startTime, totalLength, timelineWidth)
+                  }}></div>
+                {(frames[i + 1]) && (
+                  <div className='timeline-frame'
+                    style={{
+                      left: timeToX(f.endTime, totalLength, timelineWidth),
+                      width: timeToX(frames[i + 1].startTime, totalLength, timelineWidth) - timeToX(f.endTime, totalLength, timelineWidth),
+                      backgroundColor: 'hsl(229, 16%, 23%)'
+                    }}></div>
+                )}
+              </React.Fragment>
+            )
+            )}
+            <div className='timeline-playhead' style={{ left: timeToX(currentTime, totalLength, timelineWidth), transform: 'translateX(-50%)' }}
+              onPointerDown={() => {
+                setDraggingPlayhead(true);
+              }}
+            ></div>
+            <button className='tool-button' title="Next Frame" onClick={() => {
+              if (nextFrame) {
+                setCurrentTime(nextFrame.startTime);
+              }
+            }
+
+            }>
+              <FontAwesomeIcon icon={faArrowRight} />
+
+            </button>
+          </div>
         </div>
       </div>
 
@@ -523,13 +715,12 @@ export default function App() {
       <div className='side-panel'>
 
         <div className='button-row'>
-          <button className='tool-button' title="Save" onClick={() => saveToLocal(frames)}>
-            <FontAwesomeIcon icon={faFloppyDisk} />
-          </button>
           <button className='tool-button' title="Download" onClick={() => exportToFile(frames)}>
             <FontAwesomeIcon icon={faDownload} />
           </button>
+
           <input
+            ref={uploadButtonRef}
             type="file"
             accept=".json"
             onChange={(e) => {
@@ -538,18 +729,13 @@ export default function App() {
                 importFromFile(file, setFrames);
               }
             }}
+            style={{ display: 'none' }}
           ></input>
-        </div>
 
-        <div className='button-row'>
-          <button className='tool-button' title='Add Dancer' onClick={() =>
-            setFrames(addDancer(frames, { id: crypto.randomUUID(), x: centerX, y: centerY, label: `Dancer ${currentFrame.dancers.length + 1}` }))}>
-            <FontAwesomeIcon icon={faPlusCircle} />
+          <button className='tool-button' title="Upload" onClick={() => uploadButtonRef.current?.click()}>
+            <FontAwesomeIcon icon={faUpload} />
           </button>
-          <button className='tool-button' title='Remove Dancer' disabled={selectedIds.length !== 1}
-            onClick={() => setFrames(deleteDancer(frames, selectedIds[0]))}>
-            <FontAwesomeIcon icon={faMinusCircle} />
-          </button>
+
         </div>
 
         {/* FORMATIONS */}
@@ -600,70 +786,11 @@ export default function App() {
           </button>
         </div>
 
-        <div className='button-row'>
-          <button className='tool-button' title="Add Frame" onClick={() => {
-            const newId = crypto.randomUUID();
-            const newDancers = cloneDancersToNewFrame(currentFrame.dancers);
-            let framesToInsertInto = updateFrame(frames, currentFrame.id, { dancers: newDancers });
-            const nextFrame = frames[currentFrameIndex + 1];
-            if (nextFrame) {
-              const shortfall = nextFrame.startTime - (currentFrame.endTime + standardFrameLength + standardFrameGap);
-              if (shortfall <= 0) {
-                framesToInsertInto = shiftFrames(framesToInsertInto, currentFrameIndex + 1, -shortfall)
-              }
-            }
-            setFrames(addFrameAfter(framesToInsertInto, currentFrameIndex, { "id": newId, dancers: newDancers, startTime: currentFrame.endTime + standardFrameGap, endTime: currentFrame.endTime + standardFrameLength + standardFrameGap }));
-            setCurrentTime(nextFrame.startTime);
-          }}>
-            <FontAwesomeIcon icon={faPlus} />
-
-          </button>
-          <button className='tool-button' title="Next Frame" onClick={() => {
-            if (nextFrame) {
-              setCurrentTime(nextFrame.startTime);
-            }
-          }
-          }>
-            <FontAwesomeIcon icon={faArrowRight} />
-
-          </button>
-          <button className='tool-button' title="Previous Frame" onClick={() => {
-
-            if (prevFrame) {
-              setCurrentTime(prevFrame.startTime);
-            }
-          }
-          }>
-            <FontAwesomeIcon icon={faArrowLeft} />
-          </button>
-        </div>
-
 
         <div className='button-row'>
           <h2>
             Frame {currentFrameIndex} <br />
           </h2>
-        </div>
-
-        <div className='button-row'>
-          <button className='tool-button' title="Edit Dancer" disabled={selectedIds.length !== 1}
-            onClick={() => setEditingDancerId(selectedIds[0])}>
-            <FontAwesomeIcon icon={faPenToSquare} />
-          </button>
-
-          <button className='tool-button' title="Swap Dancers" disabled={selectedIds.length > 2}
-            onClick={() => {
-              if (selectedIds.length == 1) {
-                setSwapping(true)
-              }
-              else {
-                updateCurrentFrameDancers(swapDancers(currentFrame.dancers, selectedIds[0], selectedIds[1]))
-                selectDancers([]);
-              }
-            }
-            }>
-            <FontAwesomeIcon icon={faRightLeft} />
-          </button>
         </div>
 
         <div className='button-row'>

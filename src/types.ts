@@ -19,6 +19,7 @@ export interface Dancer {
   x: number;
   y: number;
   label?: string;
+  color?: string;
   pathToNext?: { startHandle: Point, endHandle: Point }
 }
 

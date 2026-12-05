@@ -130,10 +130,11 @@ export default function EditMenuHeader({ frames, selectedIds, currentFrame, sele
                                 <span style={{ opacity: '100%' }}>{selectedDancer?.label}</span> : <span style={{ opacity: '50%', fontSize: 19 }}>Add Dancer</span>
                             }
 
-                            <div className="header-dropdown">
-                                {
-                                    openedDancerList &&
-                                    currentFrame.dancers.map((d) => (
+                            {
+                                openedDancerList &&
+
+                                <div className="header-dropdown">
+                                    {currentFrame.dancers.map((d) => (
                                         <div
                                             key={d.id} className='dropdown-option' onClick={(e) => {
                                                 e.stopPropagation();
@@ -143,8 +144,9 @@ export default function EditMenuHeader({ frames, selectedIds, currentFrame, sele
 
                                         >{d.label}</div>
                                     ))
-                                }
-                            </div>
+                                    }
+                                </div>
+                            }
                         </div>
 
                     </div>

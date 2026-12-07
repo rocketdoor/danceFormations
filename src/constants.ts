@@ -49,6 +49,7 @@ export const gradientCircleRadius = 50;
 export const editMenuCellFontSize = 18;
 export const editMenuCellCircleSize = 25;
 
+export const doubleClickTimeout = 400;
 
 // default values for components
 
